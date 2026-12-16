@@ -1,0 +1,13 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "flask-webturtle"
+version = "0.1.0"
+description = "Flask extension that serves decoy content to suspected AI scrapers"
+requires-python = ">=3.10"
+dependencies = ["Flask>=3.0"]
+
+[project.optional-dependencies]
+test = ["pytest"]

@@ -1,7 +1,7 @@
 import time
 import requests
 
-BASE = "http://localhost:5000"
+BASE = "https://lucasstandridge.pythonanywhere.com/"
 TARGET = f"{BASE}/protected-text/p1.txt"
 
 REAL = open("protected-text/p1.txt", encoding="utf-8").read().strip()

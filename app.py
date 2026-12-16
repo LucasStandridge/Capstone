@@ -1,53 +1,51 @@
-from flask import Flask, render_template, send_from_directory, request, session, Response
-from detect import is_suspected_bot
-import time, os
-from dotenv import load_dotenv
+import os
 
-app = Flask(__name__)
+from dotenv import load_dotenv
+from flask import Flask, Response, render_template
 from werkzeug.middleware.proxy_fix import ProxyFix
-app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
+
+from Capstone.flask_webturtle import WebTurtle
 
 load_dotenv()
+
+app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
+
 app.secret_key = os.getenv("KEY")
+
+# --- WebTurtle settings (everything is optional except WEBTURTLE_PROTECTED) ---
+app.config["WEBTURTLE_PROTECTED"] = {
+    "/ai-images/": {
+        "folder": "carapace/images",      # relative to this file's folder
+        "decoy": "incubation/chawlie.JPG",
+    },
+    # script.js fetches /protected-text/<file>, so this prefix must match it.
+    "/protected-text/": {
+        "folder": "carapace/text",
+        "decoy": "incubation/lorem.txt",
+        "patterns": ["*.txt"],
+    },
+}
+app.config["WEBTURTLE_SCORE_THRESHOLD"] = 45
+app.config["WEBTURTLE_HONEYPOT_PATH"] = "/archive-private/"
+app.config["WEBTURTLE_REQUEST_RATE_LIMIT"] = 20
+app.config["WEBTURTLE_RATE_WINDOW"] = 10
+app.config["WEBTURTLE_BOT_USER_AGENTS"] = ["GPTBot", "ClaudeBot", "CCBot"]
+
+guard = WebTurtle(app)
+
 
 @app.route("/")
 def index():
-    session["loaded_at"] = time.time()
+    # WebTurtle stamps the session whenever a visitor receives an HTML page.
     return render_template("index.html")
 
 
-@app.route("/ai-images/<filename>")
-def ai_image(filename):
-    if is_suspected_bot(request):
-        print("Bot found! Sending junk")
-        return send_from_directory("scrambled", 'IMG_E1047.JPG')
-    print("?", filename)
-
-    return send_from_directory(
-        "ai-images",
-        filename)
-
-@app.route("/protected-text/<filename>")
-def ai_text(filename):
-    if is_suspected_bot(request):
-        print("Bot found! Sending text junk")
-        return send_from_directory("scrambled-text", "lorem.txt")
-
-    return send_from_directory("protected-text", filename)
-
 @app.route("/robots.txt")
 def robots():
-    body = (
-        "User-agent: *\n"
-        "Disallow: /archive-private/\n"
-    ) 
+    # Stays in the host app. The honeypot path must match WEBTURTLE_HONEYPOT_PATH.
+    body = "User-agent: *\nDisallow: /archive-private/\n"
     return Response(body, mimetype="text/plain")
-
-@app.route("/archive-private/")
-def secret_page():
-    print("baited")
-    session["flagged"] = True
-    return "", 404
 
 
 if __name__ == "__main__":
